@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>積読 TSUNDOKU — 試作 v2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic ProN", sans-serif; background:#222; color:#111; padding:20px; }
+  .wrap { max-width: 980px; margin: 0 auto; display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; }
+  /* ---------- POSTER ---------- */
+  .stage { width:520px; max-width:92vw; flex:none; }
+  .poster { position:relative; width:520px; aspect-ratio:4/5; overflow:hidden; flex:none; transition: background-color .4s; transform-origin: top left; }
+  .poster .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  /* tower */
+  .tower-wrap { position:absolute; display:flex; align-items:flex-end; gap:12px; z-index:3; }
+  .tower { display:flex; flex-direction:column; justify-content:flex-end; }
+  .book { position:relative; flex:none; display:flex; align-items:center; overflow:hidden; cursor:pointer; margin-top:2px; transform-origin: 50% 100%; }
+  .book:first-child { margin-top:0; }
+  .book .pg { font-size:10px; font-weight:700; letter-spacing:.04em; padding:0 8px; white-space:nowrap; pointer-events:none; }
+  .book.stripe { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 6px, transparent 6px 12px); }
+  .book.dots   { background-image: radial-gradient(rgba(255,255,255,.85) 2.2px, transparent 2.6px); background-size:16px 16px; }
+  .book.grad   { background-image: linear-gradient(90deg, rgba(255,255,255,.45), rgba(0,0,0,.12)); }
+  .book.sel { outline:3px dashed #111; outline-offset:2px; filter:brightness(1.18); z-index:5; }
+  /* scale: line + ticks (目盛り) */
+  .scale { width:16px; align-self:stretch; flex:none;
+    background:
+      repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 26px) left top / 9px 100% no-repeat,
+      linear-gradient(currentColor, currentColor) left top / 2px 100% no-repeat; opacity:.8; }
+  .obj { flex:none; }
+  .obj-label { font-size:9px; font-weight:700; letter-spacing:.06em; margin-top:6px; text-align:center; max-width:130px; }
+  /* typographic parts */
+  .title-vert { position:absolute; right:12px; top:50%; transform:translateY(-50%); writing-mode:vertical-rl;
+                font-size:52px; font-weight:900; line-height:1; z-index:2; }
+  .date-rot { position:absolute; left:18px; top:104px; transform:rotate(180deg); writing-mode:vertical-rl;
+              font-size:17px; font-weight:700; letter-spacing:.12em; z-index:2; }
+  .corner { position:absolute; font-size:11px; font-weight:700; letter-spacing:.05em; z-index:4; }
+  .c-tl{ left:18px; top:16px; } .c-tr{ right:18px; top:16px; text-align:right; }
+  .c-bl{ left:18px; bottom:16px; } .c-br{ right:18px; bottom:16px; text-align:right; }
+  .big-num { position:absolute; font-weight:900; line-height:.85; z-index:1; display:none; }
+  .kanji { position:absolute; writing-mode:vertical-rl; font-weight:900; line-height:1; z-index:2; display:none; }
+  .bg-circle { position:absolute; border-radius:50%; z-index:1; display:none; }
+  .big-date { position:absolute; font-weight:900; line-height:.9; z-index:2; display:none; }
+  .plant { display:none; }
+  /* --- P1 STACK --- */
+  .p-stack .tower-wrap { left:44px; bottom:60px; }
+  .p-stack .c-tl { display:none; } /* タイトルは右の縦組みと重なるので左上は空ける */
+  .p-stack .book { max-width:222px; }
+  /* --- P2 NUMBER --- */
+  .p-number .big-num { display:block; font-size:290px; color:#111; left:6px; top:30px; letter-spacing:-.04em; }
+  .p-number .tower-wrap { left:50%; transform:translateX(-50%); bottom:56px; }
+  .p-number .motif-zone { padding:7px 9px 6px; right:16px; }
+  .p-number .motif-zone .m-now { font-size:16px; }
+  .p-number .title-vert, .p-number .date-rot { display:none; }
+  .p-number .book { max-width:185px; }
+  /* --- P3 EDITORIAL --- */
+  .p-editorial { background-image: linear-gradient(#ddd 1px, transparent 1px), linear-gradient(90deg,#ddd 1px, transparent 1px); background-size:26px 26px; }
+  .p-editorial .kanji { display:block; font-size:102px; right:20px; top:84px; }
+  .p-editorial .bg-circle { display:block; width:320px; height:320px; left:-100px; top:170px; }
+  .p-editorial .tower-wrap { left:40px; bottom:60px; }
+  .p-editorial .title-vert, .p-editorial .date-rot { display:none; }
+  .p-editorial .book { max-width:182px; }
+  /* --- P4 PATTERN MIX --- */
+  .p-mix .big-date { display:block; font-size:92px; left:22px; top:48px; }
+  .p-mix .bg-circle { display:block; width:200px; height:200px; left:30px; top:280px; }
+  .p-mix .tower-wrap { left:50%; transform:translateX(-50%); bottom:56px; }
+  .p-mix .title-vert, .p-mix .date-rot { display:none; }
+  .p-mix .plant { display:block; }
+  .p-mix .scale { display:none; }
+  .p-mix .book { max-width:208px; }
+
+  /* motif zone: 案2 専用ベースライン */
+  .motif-zone { position:absolute; right:20px; bottom:48px; z-index:3; display:flex; flex-direction:column; align-items:flex-end; padding:10px 12px 8px; }
+  .motif-zone .m-lab { font-size:9px; font-weight:700; letter-spacing:.16em; }
+  .motif-zone .m-now { font-size:20px; font-weight:900; line-height:1.15; }
+  .motif-zone .m-div { height:2px; background:currentColor; width:100%; margin:6px 0 5px; }
+  .motif-zone .m-name { font-size:10px; font-weight:700; letter-spacing:.06em; margin-bottom:5px; text-align:right; }
+  .tower { border-bottom:3px solid #111; }
+  .p-number .tower { border-bottom-color:#fff; }
+  .motif-zone .m-label { font-size:10px; font-weight:700; letter-spacing:.06em; text-align:right; line-height:1.5; margin-bottom:4px; }
+  .motif-zone .m-line { height:3px; background:#111; width:100%; margin-top:3px; }
+  .p-number .motif-zone .m-line { background:#fff; }
+  .p-stack .motif-zone { right:64px; bottom:52px; }
+  .p-editorial .motif-zone { right:20px; bottom:52px; }
+
+  /* --- P5 FRAME （丸角の黒枠ポスター） --- */
+  .frame-border { display:none; position:absolute; inset:12px; border:4px solid #111; border-radius:28px; z-index:6; pointer-events:none; }
+  .title-top { display:none; position:absolute; left:36px; top:28px; font-size:43px; font-weight:900; letter-spacing:-.01em; z-index:4; }
+  .side-stats { display:none; position:absolute; right:36px; top:30px; z-index:4; text-align:left; }
+  .side-stats .d { font-size:16px; font-weight:700; text-align:right; margin-bottom:14px; }
+  .side-stats .n { font-size:50px; font-weight:900; line-height:1.02; }
+  .side-stats .u { font-size:12px; font-weight:700; margin-bottom:12px; }
+  .p-frame .frame-border { display:block; }
+  .p-frame .title-top { display:block; }
+  .p-frame .side-stats { display:block; }
+  .p-frame .corner, .p-frame .title-vert, .p-frame .date-rot, .p-frame .big-num, .p-frame .big-date, .p-frame .kanji, .p-frame .bg-circle { display:none !important; }
+  .p-frame .tower-wrap { left:38px; bottom:40px; }
+  .p-frame .book { max-width:236px; border-radius:0 12px 12px 0; }
+  .p-frame .motif-zone { right:38px; bottom:32px; }
+  .p-frame .scale { display:none; }
+  /* ---------- PANEL ---------- */
+  .panel { flex:1; min-width:260px; background:#f7f5ef; border-radius:10px; padding:18px; }
+  .panel h1 { font-size:20px; margin-bottom:4px; }
+  .panel p.sub { font-size:12px; color:#666; margin-bottom:16px; }
+  .panel h2 { font-size:12px; letter-spacing:.1em; color:#888; margin:18px 0 8px; }
+  .row { display:flex; gap:8px; }
+  input[type=number] { flex:1; font-size:18px; padding:10px; border:2px solid #111; border-radius:6px; min-width:0; }
+  input[type=text] { width:100%; font-size:16px; padding:10px; border:2px solid #111; border-radius:6px; margin-bottom:8px; }
+  button { font-size:14px; font-weight:700; padding:10px 14px; border:2px solid #111; background:#111; color:#fff; border-radius:6px; cursor:pointer; }
+  button.ghost { background:#fff; color:#111; }
+  button.pat { background:#fff; color:#111; flex:1; padding:9px 4px; font-size:12px; }
+  button.pat.on { background:#111; color:#fff; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.danger { background:#e63329; border-color:#e63329; color:#fff; }
+  .stats { font-family:Menlo, Consolas, monospace; font-size:13px; line-height:1.9; background:#fff; border:1px solid #ddd; border-radius:6px; padding:10px 12px; }
+  .selbox { font-size:13px; line-height:1.6; background:#fff; border:1px solid #ddd; border-radius:6px; padding:10px 12px; }
+  .note { font-size:11px; color:#888; line-height:1.7; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" id="stage">
+  <div class="poster p-stack" id="poster">
+    <div class="frame-border"></div>
+    <div class="title-top">TSUNDOKU</div>
+    <div class="side-stats mono"><div class="d" id="ssDate">2026.12.12</div><div class="n" id="ssCount">024</div><div class="u">BOOKS</div><div class="n" id="ssPages">6,840</div><div class="u">PAGES</div><div class="n"><span id="ssMM">342</span><span style="font-size:16px"> MM</span></div></div>
+    <div class="bg-circle" id="bgCircle"></div>
+    <div class="big-num mono" id="bigNum">024</div>
+    <div class="big-date mono" id="bigDate">12 / 12</div>
+    <div class="kanji">積読</div>
+    <div class="title-vert">TSUNDOKU</div>
+    <div class="date-rot mono" id="dateRot">2026.12.12</div>
+    <div class="corner c-tl mono" id="cTL">TSUNDOKU</div>
+    <div class="corner c-tr mono" id="cTR">342 MM</div>
+    <div class="corner c-bl mono" id="cBL">024 BOOKS</div>
+    <div class="corner c-br mono" id="cBR">6,840 PAGES</div>
+    <div class="tower-wrap" id="towerWrap">
+      <div class="scale"></div>
+      <div>
+        <div class="plant" id="plant">
+          <svg width="72" height="42" viewBox="0 0 72 42"><ellipse cx="18" cy="26" rx="16" ry="7" fill="#5aa469" transform="rotate(-28 18 26)"/><ellipse cx="38" cy="12" rx="14" ry="6" fill="#f78fb8" transform="rotate(-70 38 12)"/><ellipse cx="54" cy="28" rx="15" ry="6.5" fill="#5aa469" transform="rotate(-18 54 28)"/><ellipse cx="42" cy="30" rx="13" ry="6" fill="#f78fb8" transform="rotate(-40 42 30)"/></svg>
+        </div>
+        <div class="tower" id="tower"></div>
+      </div>
+    </div>
+    <div class="motif-zone" id="motifZone">
+      <div class="m-label mono" id="objLabel"></div>
+      <div class="obj" id="obj"></div>
+      <div class="m-line"></div>
+    </div>
+  </div>
+
+  </div>
+  <div class="panel">
+    <h1>積読 TSUNDOKU</h1>
+    <p class="sub">試作 v3 ― 本を買ったらページ数を入れるだけ。4パターンは設定で切替。</p>
+    <h2>本を追加</h2>
+    <input type="text" id="title" placeholder="題名（任意）例：デザインの基礎">
+    <div class="row">
+      <input type="number" id="pages" placeholder="ページ数（例：320）" min="1" max="5000">
+      <button id="add">積む</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="undo" style="flex:1">1冊もどす</button>
+      <button class="ghost" id="sample" style="flex:1">サンプル</button>
+      <button class="ghost" id="reset" style="flex:1">リセット</button>
+    </div>
+    <h2>本を選んで消す</h2>
+    <div class="selbox" id="selInfo">ポスター上の本をクリックすると選べます（ダブルクリックで即削除）。</div>
+    <div class="row" style="margin-top:8px">
+      <button class="danger" id="delSel" disabled style="flex:1">選んだ本を消す</button>
+      <button class="ghost" id="cancelSel" disabled style="flex:1">選択をやめる</button>
+    </div>
+    <h2>ビジュアル設定</h2>
+    <div class="row">
+      <button class="pat" data-p="p-frame">FRAME</button>
+      <button class="pat on" data-p="p-stack">STACK</button>
+      <button class="pat" data-p="p-number">NUMBER</button>
+      <button class="pat" data-p="p-editorial">EDITORIAL</button>
+      <button class="pat" data-p="p-mix">PATTERN MIX</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="ghost" id="palBtn" style="flex:1">🎨 配色ランダム</button>
+    </div>
+    <div class="selbox" id="palName" style="margin-top:8px">PALETTE: PRIMARY</div>
+    <h2>現在の記録</h2>
+    <div class="stats" id="stats"></div>
+    <p class="note">高さは推定：1ページ＝0.05mm として換算（6,840ページ＝342mm）。<br>
+    モチーフは猫／犬／椅子／植物／ランプの5種で、タワーとの実寸比で表示されます。配色ランダムでモチーフも切り替わります。<br>
+    配色はパターンごとに記憶されます。データはこのブラウザに保存されます（localStorage）。</p>
+  </div>
+</div>
+
+<script>
+const MM_PER_PAGE = 0.05;
+const WIDTHS = [190, 220, 250, 275];
+const PALETTES = [
+  { name:"PRIMARY",      colors:["#e63329","#f28c13","#f5c518","#1d9e4b","#0b6fe0","#111111","#f78fb8","#7b4fd0"],
+    bg:{ "p-stack":"#f4f1e8", "p-number":"#0b8ce8", "p-editorial":"#ffffff", "p-mix":"#12c24b", "p-frame":"#ffffff" }, circle:"#f78fb8", ink:"#111111", inkOnDark:"#ffffff" },
+  { name:"POP CONTRAST", colors:["#ff2e88","#00bfa5","#ffe600","#304ffe","#ff6d00","#212121","#00e5ff","#aeea00"],
+    bg:{ "p-stack":"#fff8e1", "p-number":"#304ffe", "p-editorial":"#fefefe", "p-mix":"#ff2e88", "p-frame":"#fff8e1" }, circle:"#ffe600", ink:"#111111", inkOnDark:"#ffffff" },
+  { name:"FLOWER",       colors:["#e91e63","#f06292","#ba68c8","#ff7043","#fdd835","#43a047","#1e88e5","#111111"],
+    bg:{ "p-stack":"#fbeef3", "p-number":"#1e88e5", "p-editorial":"#ffffff", "p-mix":"#f06292", "p-frame":"#ffffff" }, circle:"#e91e63", ink:"#111111", inkOnDark:"#ffffff" },
+  { name:"FRESH",        colors:["#ff5722","#ffc107","#8bc34a","#009688","#03a9f4","#ff4081","#795548","#111111"],
+    bg:{ "p-stack":"#f7f3e8", "p-number":"#009688", "p-editorial":"#ffffff", "p-mix":"#ffc107", "p-frame":"#f7f3e8" }, circle:"#ff5722", ink:"#111111", inkOnDark:"#ffffff" },
+  { name:"OPTICAL",      colors:["#111111","#f5f5f5","#e63329","#0b6fe0","#f5c518","#1d9e4b","#f78fb8","#7b4fd0"],
+    bg:{ "p-stack":"#eeeeee", "p-number":"#f5c518", "p-editorial":"#ffffff", "p-mix":"#0b6fe0", "p-frame":"#f2f2f2" }, circle:"#111111", ink:"#111111", inkOnDark:"#ffffff" },
+];
+const DARK_BG = { "p-number":true, "p-mix":false }; /* NUMBERは常に暗背景扱い（文字は白） */
+/* モチーフは「柄違い」ではなくモチーフ自体が5種。ランダムで切り替わる */
+const OBJECTS = [
+  { key:"cat",   name:"A CAT",   mm:250 },
+  { key:"dog",   name:"A DOG",   mm:420 },
+  { key:"chair", name:"A CHAIR", mm:450 },
+  { key:"plant", name:"A PLANT", mm:320 },
+  { key:"lamp",  name:"A LAMP",  mm:480 },
+];
+const OBJ_CAP = { "p-stack":112, "p-number":56, "p-editorial":135, "p-mix":68, "p-frame":150 };
+const SAMPLE = [
+  {p:412,t:"グラフィックの基礎"},{p:268,t:"色の辞典"},{p:1056,t:"デザイン史 上"},{p:320,t:"文字と組版"},
+  {p:544,t:"写真集：街の形"},{p:192,t:"小さな詩集"},{p:736,t:"建築の見方"},{p:288,t:"映画の文法"},
+  {p:464,t:"紙と印刷"},{p:1024,t:"世界ポスター選"},{p:256,t:"散歩の記録"},{p:608,t:"モーション入門"}
+];
+const MOTIF_NAMES = OBJECTS.map(o=>o.name);
+const DEF_PAL = { "p-stack":0, "p-number":0, "p-editorial":0, "p-mix":0 };
+
+function normBooks(arr){ return (arr||[]).map(b => (typeof b === "number") ? {p:b, t:""} : {p:b.p||0, t:b.t||""}); }
+
+let state = JSON.parse(localStorage.getItem("tsundoku-v3") || "null");
+if (!state){
+  const old = JSON.parse(localStorage.getItem("tsundoku-v2") || "null");
+  state = old ? { books: normBooks(old.books), since: old.since || "2026.12.01", pattern: old.pattern || "p-frame",
+                  pal: old.pal || {...DEF_PAL}, mot: {...DEF_PAL}, sel: -1 }
+              : { books: SAMPLE.slice(), since: "2026.12.01", pattern: "p-frame", pal: {...DEF_PAL}, mot: {...DEF_PAL}, sel: -1 };
+}
+state.books = normBooks(state.books);
+if (!state.pal) state.pal = {...DEF_PAL};
+if (!state.mot) state.mot = {...DEF_PAL};
+if (state.sel === undefined) state.sel = -1;
+let justAdded = false;
+
+function save(){ localStorage.setItem("tsundoku-v3", JSON.stringify(state)); }
+function fmt(n){ return n.toLocaleString("en-US"); }
+function pad3(n){ return String(n).padStart(3,"0"); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+"."+String(d.getMonth()+1).padStart(2,"0")+"."+String(d.getDate()).padStart(2,"0"); }
+
+/* モチーフ：ピクトグラム様式（円・矩形・太い線の組み立て、白い目などの抜き付き） */
+function objSVG(key, h, C, BG){
+  C = C || "#111111"; BG = BG || "#ffffff";
+  const A = `fill="${C}" stroke="${BG}" stroke-width="3" paint-order="stroke"`;
+  const V = {
+    cat:    [84,100, `<polygon points="25,17 29,3 39,13" ${A}/><polygon points="41,13 51,3 55,17" ${A}/><circle cx="40" cy="28" r="17" ${A}/><path d="M7 100 A33 55 0 0 1 73 100 Z" ${A}/><path d="M70 99 L70 62 Q70 47 79 49" fill="none" stroke="${C}" stroke-width="10" stroke-linecap="round"/><circle cx="34" cy="28" r="3.1" fill="${BG}"/><circle cx="46" cy="28" r="3.1" fill="${BG}"/><line x1="8" y1="24" x2="21" y2="26" stroke="${C}" stroke-width="3.4"/><line x1="8" y1="33" x2="21" y2="32" stroke="${C}" stroke-width="3.4"/><line x1="59" y1="26" x2="72" y2="24" stroke="${C}" stroke-width="3.4"/><line x1="59" y1="32" x2="72" y2="33" stroke="${C}" stroke-width="3.4"/>`],
+    dog:    [84,100, `<circle cx="11" cy="60" r="9" ${A}/><path d="M10 100 L10 72 A27 27 0 0 1 64 72 L64 100 L46 100 L46 86 A11 11 0 0 0 24 86 L24 100 Z" ${A}/><rect x="44" y="5" width="33" height="36" rx="11" ${A}/><ellipse cx="52" cy="24" rx="8" ry="17" fill="${C}" stroke="${BG}" stroke-width="2.4"/><circle cx="68" cy="17" r="3.4" fill="${BG}"/>`],
+    chair:  [80,100, `<rect x="14" y="3" width="52" height="30" rx="9" ${A}/><rect x="20" y="33" width="6" height="15" ${A}/><rect x="54" y="33" width="6" height="15" ${A}/><rect x="9" y="48" width="62" height="13" rx="6" ${A}/><polygon points="16,61 27,61 23,100 12,100" ${A}/><polygon points="53,61 64,61 68,100 57,100" ${A}/>`],
+    plant:  [70,100, `<circle cx="35" cy="11" r="10" ${A}/><ellipse cx="14" cy="29" rx="13" ry="7" ${A} transform="rotate(-26 14 29)"/><ellipse cx="56" cy="29" rx="13" ry="7" ${A} transform="rotate(26 56 29)"/><ellipse cx="14" cy="49" rx="13" ry="7" ${A} transform="rotate(-26 14 49)"/><ellipse cx="56" cy="49" rx="13" ry="7" ${A} transform="rotate(26 56 49)"/><rect x="33" y="12" width="4.4" height="56" ${A}/><polygon points="18,68 52,68 46,100 24,100" ${A}/>`],
+    lamp:   [96,100, `<path d="M4 46 A25 25 0 0 1 54 46 Z" ${A}/><path d="M29 24 C29 8 42 3 52 3 C64 3 69 12 69 26 L69 88" fill="none" stroke="${C}" stroke-width="7"/><rect x="48" y="88" width="42" height="9" ${A}/>`],
+  };
+  const v = V[key] || V.cat;
+  const w = Math.round(h * v[0] / v[1]);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${v[0]} ${v[1]}">${v[2]}</svg>`;
+}
+
+function render(){
+  const poster = document.getElementById("poster");
+  const pat = state.pattern;
+  const pal = PALETTES[state.pal[pat] || 0];
+  poster.className = "poster " + pat;
+  poster.style.backgroundColor = pal.bg[pat];
+  poster.style.color = (pat === "p-number") ? "#fff" : "#111";
+  document.getElementById("bgCircle").style.background = pal.circle;
+  document.querySelectorAll("button.pat").forEach(b=>b.classList.toggle("on", b.dataset.p===pat));
+  document.getElementById("palName").textContent = "PALETTE: " + pal.name + " ／ MOTIF: " + OBJECTS[(state.mot[pat]||0) % OBJECTS.length].name + "（" + pat.replace("p-","").toUpperCase() + "用）";
+
+  const totalPages = state.books.reduce((a,b)=>a+b.p,0);
+  const totalMM = Math.round(totalPages * MM_PER_PAGE);
+  const count = state.books.length;
+  if (state.sel >= count) state.sel = -1;
+
+  /* 背景・円と同色の本は避ける（溶け込み防止） */
+  const avoid = new Set([pal.bg[pat].toLowerCase()]);
+  if (pat === "p-editorial" || pat === "p-mix") avoid.add(pal.circle.toLowerCase());
+
+  const rawSum = state.books.reduce((a,b)=>a+Math.max(7,b.p*0.11),0) || 1;
+  const k = rawSum > 420 ? 420/rawSum : 1;
+  const towerPx = rawSum * k;
+
+  const tower = document.getElementById("tower");
+  tower.innerHTML = "";
+  let prevCi = -1;
+  state.books.slice().reverse().forEach((bk, ri)=>{
+    const pages = bk.p;
+    const i = state.books.length - 1 - ri; /* 元の並びでの番号（下から） */
+    let ci = (pages * 7 + i * 3) % pal.colors.length;
+    let guard = 0;
+    while ((ci === prevCi || avoid.has(pal.colors[ci].toLowerCase())) && guard < pal.colors.length){ ci = (ci+1) % pal.colors.length; guard++; }
+    prevCi = ci;
+    const kind = (i % 10 === 4) ? "stripe" : (i % 10 === 7) ? "dots" : (i % 10 === 9) ? "grad" : "";
+    const el = document.createElement("div");
+    el.className = "book " + kind + (state.sel === i ? " sel" : "");
+    el.style.height = Math.max(6, Math.max(7, pages*0.11) * k) + "px";
+    el.style.width = WIDTHS[(i + pages) % WIDTHS.length] + "px";
+    el.style.marginLeft = ((i * 37 + pages) % 3 - 1) * 10 + "px";
+    el.style.backgroundColor = pal.colors[ci];
+    el.style.justifyContent = ["flex-start","center","flex-end"][i % 3];
+    el.title = (bk.t ? bk.t + " ／ " : "") + pages + "ページ（クリックで選択）";
+    if (pages >= 180 || kind) el.innerHTML = `<span class="pg" style="color:${["#f5c518","#f78fb8","#ffe600","#f5f5f5","#ffc107"].includes(pal.colors[ci]) ? "#111":"#fff"}">${fmt(pages)}</span>`;
+    el.onclick = ()=>{ state.sel = (state.sel === i ? -1 : i); save(); render(); };
+    el.ondblclick = ()=>{ state.books.splice(i,1); state.sel = -1; save(); render(); };
+    tower.appendChild(el);
+  });
+
+  /* モチーフ：5種から選択中（ランダムで切替）。大きさはタワーとの実寸比 */
+  const obj = OBJECTS[(state.mot[pat] || 0) % OBJECTS.length];
+  const objPx = count ? Math.max(36, Math.min(OBJ_CAP[pat], (obj.mm/Math.max(totalMM,1)) * towerPx)) : 0;
+  const accent = pal.colors.find(c => { const cl = c.toLowerCase(); return cl !== pal.bg[pat].toLowerCase() && cl !== "#111111" && !["#f5f5f5","#ffffff","#fefefe"].includes(cl); }) || "#e63329";
+  document.getElementById("obj").innerHTML = count ? objSVG(obj.key, objPx, accent, pal.bg[pat]) : "";
+  const ol = document.getElementById("objLabel");
+  ol.innerHTML = count ? "<div class=\"m-lab\">TOWER HEIGHT</div><div class=\"m-now\">" + fmt(totalMM) + " MM</div><div class=\"m-div\"></div><div class=\"m-name\">" + obj.name + " / " + fmt(obj.mm) + " MM</div>" : "";
+  ol.style.color = pat === "p-number" ? "#fff" : "";
+
+  const mz = document.getElementById("motifZone"); mz.style.display = count ? "flex" : "none"; mz.style.background = pal.bg[pat]; mz.style.border = "3px solid " + (pat === "p-number" ? "#ffffff" : "#111111");
+  const plant = document.getElementById("plant");
+  plant.style.position = "relative"; plant.style.left = "60px"; plant.style.marginBottom = "-4px";
+
+  const d = todayStr();
+  document.getElementById("dateRot").textContent = d;
+  document.getElementById("bigNum").textContent = pad3(count);
+  const dd = d.split("."); document.getElementById("bigDate").textContent = dd[1] + " / " + dd[2];
+  document.getElementById("cTR").textContent = "SINCE " + state.since;
+  document.getElementById("cBL").textContent = pad3(count) + " BOOKS";
+  document.getElementById("cBR").textContent = fmt(totalPages) + " PAGES";
+  document.getElementById("cTL").textContent = pat === "p-editorial" ? d : "TSUNDOKU";
+
+  document.getElementById("ssDate").textContent = d;
+  document.getElementById("ssCount").textContent = pad3(count);
+  document.getElementById("ssPages").textContent = fmt(totalPages);
+  document.getElementById("ssMM").textContent = fmt(totalMM);
+  document.getElementById("stats").innerHTML =
+    "BOOKS&nbsp;&nbsp;" + count + " 冊<br>PAGES&nbsp;&nbsp;" + fmt(totalPages) + "<br>HEIGHT&nbsp;" + fmt(totalMM) + " MM<br>SINCE&nbsp;&nbsp;" + state.since + "<br>TODAY&nbsp;&nbsp;" + d;
+
+  const si = document.getElementById("selInfo");
+  const del = document.getElementById("delSel"), can = document.getElementById("cancelSel");
+  if (state.sel >= 0 && state.books[state.sel] !== undefined){
+    const sb = state.books[state.sel];
+    si.innerHTML = "選択中：<b>" + (sb.t ? sb.t : "（題名なし）") + "</b><br>下から " + (state.sel+1) + " 冊目 ／ " + fmt(sb.p) + " ページ ／ 厚み約 " + (sb.p*MM_PER_PAGE).toFixed(1) + " MM";
+    del.disabled = false; can.disabled = false;
+  } else {
+    si.textContent = "ポスター上の本をクリックすると選べます（ダブルクリックで即削除）。";
+    del.disabled = true; can.disabled = true;
+  }
+
+  /* 追加直後：新しい本が上から落ちて、跳ねて、少し傾いてから定位置に */
+  if (justAdded){
+    justAdded = false;
+    const nb = tower.firstElementChild;
+    if (nb && nb.animate){
+      const tilt = (state.books[state.books.length-1].p % 2 === 0) ? -5 : 5;
+      nb.animate([
+        { transform: "translateY(-190px) rotate(" + tilt + "deg)", opacity: 0 },
+        { transform: "translateY(0px) rotate(0deg)", opacity: 1, offset: 0.55 },
+        { transform: "translateY(-16px) rotate(" + (-tilt*0.35) + "deg)", offset: 0.74 },
+        { transform: "translateY(0px) rotate(" + (tilt*0.18) + "deg)", offset: 0.88 },
+        { transform: "translateY(0px) rotate(0deg)" }
+      ], { duration: 720, easing: "cubic-bezier(.25,.8,.35,1)" });
+    }
+  }
+}
+
+document.getElementById("add").onclick = ()=>{
+  const v = parseInt(document.getElementById("pages").value, 10);
+  if (!v || v < 1) return;
+  if (!state.books.length) state.since = todayStr();
+  const t = document.getElementById("title").value.trim();
+  state.books.push({ p: v, t: t });
+  state.sel = state.books.length - 1;
+  justAdded = true;
+  document.getElementById("pages").value = "";
+  document.getElementById("title").value = "";
+  save(); render();
+};
+document.getElementById("pages").addEventListener("keydown", e=>{ if(e.key==="Enter") document.getElementById("add").click(); });
+document.getElementById("undo").onclick = ()=>{ state.books.pop(); state.sel = -1; save(); render(); };
+document.getElementById("reset").onclick = ()=>{ state.books = []; state.sel = -1; save(); render(); };
+document.getElementById("sample").onclick = ()=>{ state.books = SAMPLE.slice(); state.sel = -1; save(); render(); };
+document.getElementById("delSel").onclick = ()=>{ if(state.sel>=0){ state.books.splice(state.sel,1); state.sel=-1; save(); render(); } };
+document.getElementById("cancelSel").onclick = ()=>{ state.sel = -1; save(); render(); };
+document.querySelectorAll("button.pat").forEach(b=> b.onclick = ()=>{ state.pattern = b.dataset.p; state.sel = -1; save(); render(); });
+document.getElementById("palBtn").onclick = ()=>{
+  const cur = state.pal[state.pattern] || 0;
+  let nxt = Math.floor(Math.random() * (PALETTES.length - 1));
+  if (nxt >= cur) nxt++;
+  state.pal[state.pattern] = nxt;
+  const curM = state.mot[state.pattern] || 0;
+  let nxtM = Math.floor(Math.random() * 4);
+  if (nxtM >= curM) nxtM++;
+  state.mot[state.pattern] = nxtM; /* モチーフの見た目も一緒に変わる */
+  save(); render();
+};
+
+render();
+
+function fitPoster(){
+  const st = document.getElementById("stage"), po = document.getElementById("poster");
+  const s = Math.min(1, st.clientWidth / 520);
+  po.style.transform = "scale(" + s + ")";
+  st.style.height = (650 * s) + "px";
+}
+window.addEventListener("resize", fitPoster);
+fitPoster();
+</script>
+</body>
+</html>
