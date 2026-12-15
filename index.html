@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>積読 TSUNDOKU — 試作 v2</title>
+<meta name="theme-color" content="#f6f1e7"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="./icon-192.png"><title>積読 TSUNDOKU — 試作 v2</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic ProN", sans-serif; background:#222; color:#111; padding:20px; }
@@ -408,5 +408,5 @@ function fitPoster(){
 window.addEventListener("resize", fitPoster);
 fitPoster();
 </script>
-</body>
+<script>if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});</script></body>
 </html>
